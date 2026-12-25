@@ -66,13 +66,13 @@ public class Simulation {
                 }
                 time = time.plusMinutes(5);
             }
-            averageOccupied[days] = occupiedSum / 288.0;
+            averageOccupied[day] = occupiedSum / 288.0;
         }
 
         int receiptsBeforeFinish = parking.getReceipts().size();
         parking.finish(time);
 
-        for (int i = receiptsBeforeFinish; i <= parking.getReceipts().size(); i++){
+        for (int i = receiptsBeforeFinish; i < parking.getReceipts().size(); i++){
             dailyRevenue[days - 1] += parking.getReceipts().get(i).getAmount();
         }
 

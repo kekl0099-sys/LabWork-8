@@ -46,7 +46,7 @@ public class ParkingVisit {
         LocalDateTime time = entryTime;
 
         while (time.isBefore(exitTime)) {
-            if(time.getHour() >= 9 &&  time.getHour() <= 21){
+            if(time.getHour() >= 9 &&  time.getHour() < 21){
                 minutes += 5;
             }
 
