@@ -1,4 +1,117 @@
 package Parking;
 
+import Model.Car;
+import Model.CarState;
+import Model.ParkingVisit;
+import Model.Receipt;
+import journal.EventType;
+import journal.Journal;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+
 public class Parking {
+    private int capacity;
+    private int occupiedPlaces;
+    private ArrayList<ParkingVisit> parkingVisits;
+    private ArrayList<Receipt> receipts;
+    private Journal journal;
+
+    public Parking(int capacity) {
+        this.capacity = capacity;
+        this.occupiedPlaces = 0;
+        receipts = new ArrayList<>();
+        parkingVisits = new ArrayList<>();
+        journal = new Journal();
+    }
+
+    public int getCapacity() {
+        return capacity;
+    }
+
+    public void setCapacity(int capacity) {
+        this.capacity = capacity;
+    }
+
+    public int getOccupiedPlaces() {
+        return occupiedPlaces;
+    }
+
+    public void setOccupiedPlaces(int occupiedPlaces) {
+        this.occupiedPlaces = occupiedPlaces;
+    }
+
+    public ArrayList<ParkingVisit> getParkingVisits() {
+        return parkingVisits;
+    }
+
+    public void setParkingVisits(ArrayList<ParkingVisit> parkingVisits) {
+        this.parkingVisits = parkingVisits;
+    }
+
+    public ArrayList<Receipt> getReceipts() {
+        return receipts;
+    }
+
+    public void setReceipts(ArrayList<Receipt> receipts) {
+        this.receipts = receipts;
+    }
+
+    public Journal getJournal() {
+        return journal;
+    }
+
+    public void setJournal(Journal journal) {
+        this.journal = journal;
+    }
+
+    public void enter(Car car, LocalDateTime time) {
+        if(occupiedPlaces >= capacity) {
+            return;
+        }
+        if(car.getState() != CarState.DRIVING) {
+            return;
+        }
+
+        parkingVisits.add(new ParkingVisit(car, time));
+        occupiedPlaces++;
+        car.setState(CarState.PARKED);
+
+        journal.addEntry(car.getNumber(), time, EventType.ENTRY);
+    }
+
+    public void exit(Car car, LocalDateTime time) {
+        if(car.getState() != CarState.PARKED) {
+            return;
+        }
+
+        for(int i = parkingVisits.size() - 1; i >= 0; i--) {
+            ParkingVisit parkingVisit = parkingVisits.get(i);
+
+            if (parkingVisit.getCar() == car && parkingVisit.getExitTime() == null) {
+                parkingVisit.setExitTime(time);
+
+                if(parkingVisit.getDuration() > 30) {
+                    int amount = (int) (parkingVisit.getPaidMinutes() / 5 * 10);
+
+                    receipts.add(new Receipt(car.getNumber(), amount, time));
+                }
+
+                occupiedPlaces--;
+                car.setState(CarState.DRIVING);
+                journal.addEntry(car.getNumber(), time, EventType.EXIT);
+                return;
+            }
+        }
+    }
+
+    public void finish(Car car, LocalDateTime time) {
+        for(int i = 0; i < parkingVisits.size(); i++) {
+            ParkingVisit parkingVisit = parkingVisits.get(i);
+
+            if (parkingVisit.getCar() == car && parkingVisit.getExitTime() == null) {
+                parkingVisit.setExitTime(time);
+            }
+        }
+    }
 }

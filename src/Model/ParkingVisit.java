@@ -1,6 +1,7 @@
 package Model;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 public class ParkingVisit {
     private Car car;
@@ -53,5 +54,13 @@ public class ParkingVisit {
         }
 
         return minutes;
+    }
+
+    public long getDuration() {
+        if (exitTime == null) {
+            return 0;
+        }
+
+        return ChronoUnit.MINUTES.between(entryTime, exitTime);
     }
 }
