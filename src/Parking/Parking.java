@@ -105,7 +105,7 @@ public class Parking {
         }
     }
 
-    public void finish(Car car, LocalDateTime time) {
+    public void finish(LocalDateTime time, Car car) {
         for(int i = 0; i < parkingVisits.size(); i++) {
             ParkingVisit parkingVisit = parkingVisits.get(i);
 
