@@ -1,11 +1,16 @@
 package statistics;
 
+import Model.Car;
 import Model.ParkingVisit;
 import Model.Receipt;
+import journal.JournalEntry;
 import simul.Simulation;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 public class Statistis {
     private Simulation simulation;
@@ -14,216 +19,166 @@ public class Statistis {
         this.simulation = simulation;
     }
 
-    private LocalDateTime datStart(int day){
-        return simulation.getStartTime().plusDays(day - 1);
-    }
-
-    private boolean overLaps(ParkingVisit parkingVisit, LocalDateTime start, LocalDateTime end){
-        return parkingVisit.getExitTime() != null && parkingVisit.getEntryTime().isBefore(end) && parkingVisit.getExitTime().isAfter(start);
-    }
-
-    public int income(int day){
-        LocalDateTime start = dayStart(day);
-        LocalDateTime end = start.plusDays(1);
-
-        ArrayList<Receipt> receipts = simulation.getParking().getReceipts();
-        int summ = 0;
-
-        for(int i = 0; i < receipts.size(); i++){
-            Receipt receipt = receipts.get(i);
-            LocalDateTime time = receipt.getTime();
-
-            if(day == simulation.getDays() && time.equals(end)){
-                summ +- receipt.getAmount();
-            } else if(!time.isBefore(start) && time.isBefore(end)){
-                summ +- receipt.getAmount();
-            }
-        }
-        return summ;
-    }
-
-    public void incomeSummary() {
-        int min = Integer.MAX_VALUE;
-        int max = 0;
-        int sum = 0;
-
-        for (int day = 1; day <= simulation.getDays(); day++) {
-            int value = income(day);
-
-            if (value < min) {
-                min = value;
-            }
-            if (value > max) {
-                max = value;
-            }
-            sum += value;
+    public void showDay(int day) {
+        if (day < 1 || day > simulation.getDays()) {
+            System.out.println("Неправильный день");
+            return;
         }
 
-        System.out.printf("Минимум: %.2f%n", min / 100.0);
-        System.out.printf("Среднее: %.2f%n", sum / 100.0 / simulation.getDays());
-        System.out.printf("Максимум: %.2f%n", max / 100.0);
+        int amount = simulation.getDailyRevenue()[day - 1];
+        System.out.printf("Заработок за день %d: $%.2f%n", day, amount / 100.0);
     }
 
-    public void top10() {
-        ArrayList<ParkingVisit> visits = simulation.getParking().getParkingVisits();
-        ArrayList<String> numbers = new ArrayList<>();
-        ArrayList<Long> durations = new ArrayList<>();
+    public void showRevenueStats(){
+        int[] revenue = simulation.getDailyRevenue();
+        int min = revenue[0];
+        int max = revenue[0];
 
-
-        for (int i = 0; i < visits.size(); i++) {
-            ParkingVisit visit = visits.get(i);
-            String number = visit.getCar().getNumber();
-
-            int index = -1;
-
-            for (int j = 0; j < numbers.size(); j++) {
-                if (numbers.get(j).equals(number)) {
-                    index = j;
-                    break;
-                }
+        long summ = 0;
+        for(int amount : revenue){
+            if(amount < min){
+                min = amount;
+            }
+            if(amount > max){
+                max = amount;
             }
 
-            if (index == -1) {
-                numbers.add(number);
-                durations.add(visit.getDuration());
-            } else {
-                durations.set(index, durations.get(index) + visit.getDuration());
-            }
+            summ += amount;
         }
 
+        double avg = (double) summ / revenue.length;
 
-        for (int i = 0; i < durations.size(); i++) {
-            for (int j = i + 1; j < durations.size(); j++) {
-                if (durations.get(j) > durations.get(i)) {
-                    long tempTime = durations.get(i);
-                    durations.set(i, durations.get(j));
-                    durations.set(j, tempTime);
+        System.out.printf("Минимальный заработок: $%.2f%n", min / 100.0);
+        System.out.printf("Средний заработок: $%.2f%n", avg / 100.0);
+        System.out.printf("Максимальный заработок: $%.2f%n", max / 100.0);
+    }
 
-                    String tempNumber = numbers.get(i);
-                    numbers.set(i, numbers.get(j));
-                    numbers.set(j, tempNumber);
-                }
-            }
+    public void showTop10Cars(){
+        HashMap<String, Long> carTime = new HashMap<>();
+
+        for(ParkingVisit visit : simulation.getParking().getParkingVisits()){
+            String num = visit.getCar().getNumber();
+            long duration = visit.getDuration();
+            carTime.put(num, carTime.getOrDefault(num, 0L) + duration);
         }
 
-        for (int i = 0; i < numbers.size() && i < 10; i++) {
-            System.out.println((i + 1) + ". " + numbers.get(i) + " — " + durations.get(i) + " мин.");
+        ArrayList<Map.Entry<String, Long>> list = new ArrayList<>(carTime.entrySet());
+        list.sort((a,b) -> Long.compare(b.getValue(), a.getValue()));
+
+        System.out.println("ТОП-10 автомобилей по общему времени:");
+        for(int i  = 0; i < Math.min(10, list.size()); i++){
+            System.out.println((i + 1) + ". " + list.get(i).getKey() + " | " + list.get(i).getValue() + " минут");
         }
     }
 
-    public int shortVisits(int day) {
-        LocalDateTime start = dayStart(day);
-        LocalDateTime end = start.plusDays(1);
-        ArrayList<ParkingVisit> visits = simulation.getParking().getParkingVisits();
-        ArrayList<String> numbers = new ArrayList<>();
-
-        for (int i = 0; i < visits.size(); i++) {
-            ParkingVisit visit = visits.get(i);
-
-            if (overLaps(visit, start, end) && visit.getDuration() < 30) {
-                String number = visit.getCar().getNumber();
-
-                if (!numbers.contains(number)) {
-                    numbers.add(number);
-                }
-            }
+    public void showCarUnder30(int day){
+        if (day < 1 || day > simulation.getDays()) {
+            System.out.println("Неправильный день!");
+            return;
         }
 
-        return numbers.size();
+        System.out.println("Машин, стоявших меньше 30 минут: " + simulation.getCarsUnder30()[day - 1]);
     }
 
-    public double averageOccupied(int day) {
-        return (double) simulation.getOccupiedSum()[day - 1] / simulation.getSteps()[day - 1];
-    }
+    public void showAvgOccupied(){
+        double[] occupied = simulation.getAverageOccupied();
+        int capacity = simulation.getParking().getCapacity();
 
-    public double occupancyPercent(int day) {
-        return averageOccupied(day) * 100 / simulation.getParking().getCapacity();
-    }
-
-    public void printCars(int day, int hour) {
-        LocalDateTime start = dayStart(day);
-        LocalDateTime end;
-
-        if (hour == -1) {
-            end = start.plusDays(1);
-        } else {
-            start = start.plusHours(hour);
-            end = start.plusHours(1);
-        }
-
-        ArrayList<ParkingVisit> visits = simulation.getParking().getParkingVisits();
-        ArrayList<String> numbers = new ArrayList<>();
-
-        for (int i = 0; i < visits.size(); i++) {
-            ParkingVisit visit = visits.get(i);
-
-            if (overLaps(visit, start, end)) {
-                String number = visit.getCar().getNumber();
-
-                if (!numbers.contains(number)) {
-                    numbers.add(number);
-                    System.out.println(number);
-                }
-            }
-        }
-
-        if (numbers.size() == 0) {
-            System.out.println("Машин нет.");
+        for (int i = 0; i < occupied.length; i++) {
+            double percent = occupied[i] / capacity * 100;
+            System.out.printf("День %d: %.2f%% (%.2f из %d мест занято)%n", i + 1, percent, occupied[i], capacity);
         }
     }
 
-    public void printCarDays(String number) {
-        ArrayList<ParkingVisit> visits = simulation.getParking().getParkingVisits();
+    public void showCarsByDay(LocalDate date) {
+        LocalDateTime dayStart = date.atStartOfDay();
+        LocalDateTime nextDay = dayStart.plusDays(1);
+
         boolean found = false;
+        System.out.println("Машины за " + date + ":");
 
-        for (int day = 1; day <= simulation.getDays(); day++) {
-            LocalDateTime start = dayStart(day);
-            LocalDateTime end = start.plusDays(1);
+        for(ParkingVisit visit : simulation.getParking().getParkingVisits()){
+            LocalDateTime entry = visit.getEntryTime();
+            LocalDateTime exit = visit.getExitTime();
 
-            for (int i = 0; i < visits.size(); i++) {
-                ParkingVisit visit = visits.get(i);
-
-                if (visit.getCar().getNumber().equals(number) && overLaps(visit, start, end)) {
-
-                    System.out.println(start.toLocalDate());
-                    found = true;
-                    break;
-                }
+            if (entry.isBefore(nextDay) && exit.isAfter(dayStart)) {
+                System.out.println(visit.getCar().getNumber());
+                found = true;
             }
         }
 
         if (!found) {
-            System.out.println("Посещений не найдено.");
+            System.out.println("Машин не найдено.");
         }
     }
 
-    public double[] occupancyChart() {
-        double[] values = new double[simulation.getDays()];
-
-        for (int day = 1; day <= values.length; day++) {
-            values[day - 1] = averageOccupied(day);
+    public void showCarsByHour(LocalDate date, int hour){
+        if (hour < 0 || hour > 23) {
+            System.out.println("Час должен быть от 0 до 23.");
+            return;
         }
 
-        return values;
-    }
+        LocalDateTime hourStart = date.atTime(hour, 0);
+        LocalDateTime nextHour = hourStart.plusHours(1);
+        boolean found = false;
 
-    public double[] incomeChart() {
-        double[] values = new double[simulation.getDays()];
+        System.out.println("Машины " + date + " в интервале " + hour + ":00-" + (hour + 1) + ":00:");
 
-        for (int day = 1; day <= values.length; day++) {
-            values[day - 1] = income(day) / 100.0;
+        for (ParkingVisit visit : simulation.getParking().getParkingVisits()) {
+
+            if (visit.getEntryTime().isBefore(nextHour) && visit.getExitTime().isAfter(hourStart)) {
+                System.out.println(visit.getCar().getNumber());
+                found = true;
+            }
         }
 
-        return values;
+        if (!found) {
+            System.out.println("Машин не найдено.");
+        }
     }
 
-    public double[] shortVisitsChart() {
-        double[] values = new double[simulation.getDays()];
+    public void showCarHistory(String carNumber){
+        boolean found = false;
+        System.out.println("История автомобиля " + carNumber + ":");
 
-        for (int day = 1; day <= values.length; day++) {
-            values[day - 1] = shortVisits(day);
+        for(ParkingVisit visit: simulation.getParking().getParkingVisits()){
+            if(visit.getCar().getNumber().equalsIgnoreCase(carNumber)){
+                System.out.println("Заезд: " + visit.getEntryTime() + " | Выезд: " + visit.getExitTime() + " | Стоял: " + visit.getDuration() + " минут");
+                found = true;
+            }
+        }
+        if (!found) {
+            System.out.println("Автомобиль не найден.");
+        }
+    }
+
+    public void showReceipts() {
+        ArrayList<Receipt> receipts = simulation.getParking().getReceipts();
+
+        for (Receipt receipt : receipts) {
+            receipt.print();
+        }
+        System.out.println("Всего чеков: " + receipts.size());
+    }
+
+    public void showJournal() {
+        simulation.getParking().getJournal().printJournal();
+    }
+
+    public void showJournalByDate(LocalDate date) {
+        boolean found = false;
+
+        for (JournalEntry entry : simulation.getParking().getJournal().getEntries()) {
+
+            if (entry.getTime().toLocalDate().equals(date)) {
+                entry.print();
+                found = true;
+            }
         }
 
-        return values;
+        if (!found) {
+            System.out.println("Записей за эту дату нет.");
+        }
     }
+
 }
