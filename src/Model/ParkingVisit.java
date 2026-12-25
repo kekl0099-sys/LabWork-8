@@ -63,4 +63,8 @@ public class ParkingVisit {
 
         return ChronoUnit.MINUTES.between(entryTime, exitTime);
     }
+
+    public int getAmount() {
+        return (int) (getPaidMinutes() / 5 * 10);
+    }
 }

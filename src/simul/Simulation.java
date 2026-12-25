@@ -2,6 +2,7 @@ package simul;
 
 import Model.Car;
 import Model.CarState;
+import Model.ParkingVisit;
 import Parking.Parking;
 
 import java.time.LocalDateTime;
@@ -14,8 +15,9 @@ public class Simulation {
     private Random rnd;
     private LocalDateTime startTime;
     private int days;
-    private long[] occupiedSum;
-    private int[] steps;
+    private double[] averageOccupied;
+    private int[] dailyRevenue;
+    private int[] carsUnder30;
 
     public Simulation(int carCount, int capacity, int days, LocalDateTime startTime) {
         this.days = days;
@@ -23,8 +25,9 @@ public class Simulation {
         parking = new Parking(capacity);
         cars = new ArrayList<>();
         rnd = new Random();
-        occupiedSum = new long[days];
-        steps = new int[days];
+        averageOccupied = new double[days];
+        dailyRevenue = new int[days];
+        carsUnder30 = new int[days];
 
         for (int i = 1; i <= carCount; i++) {
             String number = String.format("CAR-%03d", i);
@@ -34,10 +37,12 @@ public class Simulation {
 
     public void run(){
         LocalDateTime time = startTime;
-        for(int day =0; day<days; day++){
-            for(int steep = 0; steep <= 288; steep++){
-                for(int i = 0; i < cars.size(); i++){
-                    Car car = cars.get(i);
+
+        for(int day = 0; day < days; day++){
+            long occupiedSum = 0;
+            for(int steep = 0; steep < 288; steep++){
+                int receiptsBefore = parking.getReceipts().size();
+                for(Car car : cars){
                     int chance = rnd.nextInt(100);
                     if(chance < 3){
                         if (car.getState() == CarState.DRIVING){
@@ -48,12 +53,33 @@ public class Simulation {
                     }
                 }
 
-                occupiedSum[day] += parking.getOccupiedPlaces();
-                steps[day]++;
+                occupiedSum += parking.getOccupiedPlaces();
+
+                for (int i = receiptsBefore; i < parking.getReceipts().size(); i++){
+                    dailyRevenue[day] += parking.getReceipts().get(i).getAmount();
+                }
+
+                for (ParkingVisit visit : parking.getParkingVisits()){
+                    if(visit.getExitTime() != null && visit.getExitTime().equals(time) && visit.getDuration() < 30){
+                        carsUnder30[day]++;
+                    }
+                }
                 time = time.plusMinutes(5);
             }
+            averageOccupied[days] = occupiedSum / 288.0;
+        }
 
-            parking.finish(time, car);
+        int receiptsBeforeFinish = parking.getReceipts().size();
+        parking.finish(time);
+
+        for (int i = receiptsBeforeFinish; i <= parking.getReceipts().size(); i++){
+            dailyRevenue[days - 1] += parking.getReceipts().get(i).getAmount();
+        }
+
+        for(ParkingVisit visit : parking.getParkingVisits()){
+            if(visit.getExitTime() != null && visit.getExitTime().equals(time) &&  visit.getDuration() < 30){
+                carsUnder30[days - 1]++;
+            }
         }
     }
 
@@ -97,19 +123,27 @@ public class Simulation {
         this.days = days;
     }
 
-    public long[] getOccupiedSum() {
-        return occupiedSum;
+    public double[] getAverageOccupied() {
+        return averageOccupied;
     }
 
-    public void setOccupiedSum(long[] occupiedSum) {
-        this.occupiedSum = occupiedSum;
+    public void setAverageOccupied(double[] averageOccupied) {
+        this.averageOccupied = averageOccupied;
     }
 
-    public int[] getSteps() {
-        return steps;
+    public int[] getDailyRevenue() {
+        return dailyRevenue;
     }
 
-    public void setSteps(int[] steps) {
-        this.steps = steps;
+    public void setDailyRevenue(int[] dailyRevenue) {
+        this.dailyRevenue = dailyRevenue;
+    }
+
+    public int[] getCarsUnder30() {
+        return carsUnder30;
+    }
+
+    public void setCarsUnder30(int[] carsUnder30) {
+        this.carsUnder30 = carsUnder30;
     }
 }

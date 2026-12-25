@@ -19,8 +19,8 @@ public class Journal {
     }
 
     public void printJournal() {
-        for (int i = 0; i < entries.size(); i++) {
-            entries.get(i).print();
+        for (JournalEntry entry : entries) {
+            entry.print();
         }
     }
 

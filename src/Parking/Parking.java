@@ -105,13 +105,18 @@ public class Parking {
         }
     }
 
-    public void finish(LocalDateTime time, Car car) {
-        for(int i = 0; i < parkingVisits.size(); i++) {
-            ParkingVisit parkingVisit = parkingVisits.get(i);
-
-            if (parkingVisit.getCar() == car && parkingVisit.getExitTime() == null) {
+    public void finish(LocalDateTime time) {
+        for(ParkingVisit parkingVisit : parkingVisits) {
+            if (parkingVisit.getExitTime() == null) {
                 parkingVisit.setExitTime(time);
+                if(parkingVisit.getDuration() > 30) {
+                    receipts.add(new Receipt(parkingVisit.getCar().getNumber(), parkingVisit.getAmount(), time));
+                }
+                parkingVisit.getCar().setState(CarState.DRIVING);
+                journal.addEntry(parkingVisit.getCar().getNumber(), time, EventType.EXIT);
             }
         }
+
+        occupiedPlaces = 0;
     }
 }
