@@ -1,37 +1,86 @@
 package vis;
 
-import javax.swing.*;
-import java.awt.*;
+import java.util.Arrays;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
-public class Canvas extends JPanel {
-    private String title;
-    private double[] values;
-    private String unit;
+public final class Canvas {
+    private final int width;
+    private final int height;
+    private String[][] canvas;
 
-    public Canvas(String title, double[] values, String unit) {
+    public Canvas(int width, int height) {
+        this.width = width;
+        this.height = height;
+        canvas = new String[height][width];
+        reset();
+    }
 
-        this.title = title;
-        this.values = values;
-        this.unit = unit;
+    public Canvas() {
+        this(80, 18);
+    }
 
-        setBackground(Color.WHITE);
+    public void drawRectangle(int x, int y, int width, int height, String symbol) {
+        var toX = Math.min(x + width - 1, this.width - 1);
+        var toY = Math.min(y + height - 1, this.height - 1);
+
+        IntStream.rangeClosed(x, toX).forEach(colIndex -> {
+            setPixel(colIndex, y, symbol);
+            setPixel(colIndex, toY, symbol);
+        });
+
+        IntStream.rangeClosed(y, toY).forEach(rowIndex -> {
+            setPixel(x, rowIndex, symbol);
+            setPixel(toX, rowIndex, symbol);
+        });
+    }
+
+    public void fill(String fillSymbol) {
+        Arrays.stream(canvas).forEach(r -> Arrays.fill(r, fillSymbol));
+    }
+
+    public void fill() {
+        fill(" ");
+    }
+
+    public void reset() {
+        fill(" ");
+    }
+
+    public void setPixel(int x, int y, String symbol) {
+        if (x >= 0 && x < width && y >= 0 && y < height) {
+            canvas[y][x] = symbol;
+        }
+    }
+
+    public void printTextLine(int x, int y, String text) {
+        var maxLength = Math.min(text.length(), this.width - x);
+        var symbols = text.split("");
+
+        IntStream.range(0, Math.max(0, maxLength)).forEach(
+                e -> setPixel(x + e, y, symbols[e])
+        );
     }
 
     @Override
-    protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        int width = getWidth();
-        int height = getHeight();
-        int left = 55;
-        int right = 20;
-        int top = 45;
-        int bottom = height - 40;
-        int chartHeight = bottom - top;
+    public String toString() {
+        return Arrays.stream(canvas).map(row -> Arrays.stream(row).collect(Collectors.joining(""))).collect(Collectors.joining("\n"));
+    }
 
-        g.setColor(Color.BLACK);
-        g.drawString(title, 20, 22);
-        g.drawLine(left, top, left, bottom);
-        g.drawLine(left, bottom, width - right, bottom);
+    public void drawBorder(String borderSymbol) {
+        drawRectangle(0, 0, width, height, borderSymbol);
+    }
+
+    public int getWidth() {
+        return width;
+    }
+
+    public int getHeight() {
+        return height;
+    }
+
+    public void drawHistogram(double[] values, String symbol) {
+        int chartHeight = height - 4;
 
         double max = 1;
 
@@ -41,26 +90,22 @@ public class Canvas extends JPanel {
             }
         }
 
-        int chartWidth = width - left - right;
-        int barWidth = Math.max(1, chartWidth / values.length);
+        int barWidth = Math.max(1, (width - 4) / values.length);
 
         for (int i = 0; i < values.length; i++) {
             int barHeight = (int) (values[i] / max * chartHeight);
-            int x = left + i * barWidth;
-            int y = bottom - barHeight;
+            int x = 2 + i * barWidth;
 
-            g.setColor(new Color(65, 130, 190));
-            g.fillRect(x + 1, y, Math.max(1, barWidth - 2), barHeight);
+            for (int j = 0; j < barHeight; j++) {
+                for (int k = 0; k < barWidth - 1; k++) {
+                    setPixel(x + k, height - 3 - j, symbol);
+                }
+            }
 
             if (i % 5 == 0) {
-                g.setColor(Color.BLACK);
-                g.drawString(String.valueOf(i + 1), x, bottom + 17);
+                printTextLine(x, height - 2, String.valueOf(i + 1));
             }
         }
-
-        g.setColor(Color.BLACK);
-        g.drawString("Дни", width - 45, height - 8);
-        g.drawString(unit, 5, top);
     }
 
     public static void showCharts(double[] occupied, int[] revenue, int[] under30) {
@@ -72,14 +117,24 @@ public class Canvas extends JPanel {
             under30Values[i] = under30[i];
         }
 
-        JFrame frame = new JFrame("Гистограммы парковки");
-        frame.setLayout(new GridLayout(3, 1));
-        frame.add(new Canvas("Среднее количество занятых мест", occupied, "Места"));
-        frame.add(new Canvas("Ежедневный заработок ($)", revenueValues, "$"));
-        frame.add(new Canvas("Машины, стоявшие меньше 30 минут", under30Values, "Машины"));
-        frame.setSize(1000, 900);
-        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        frame.setLocationRelativeTo(null);
-        frame.setVisible(true);
+        Canvas occupiedCanvas = new Canvas();
+        occupiedCanvas.printTextLine(2, 0, "СРЕДНЕЕ КОЛИЧЕСТВО ЗАНЯТЫХ МЕСТ");
+        occupiedCanvas.drawHistogram(occupied, "#");
+
+        Canvas revenueCanvas = new Canvas();
+        revenueCanvas.printTextLine(2, 0, "ЕЖЕДНЕВНЫЙ ЗАРАБОТОК ($)");
+        revenueCanvas.drawHistogram(revenueValues, "*");
+
+        Canvas under30Canvas = new Canvas();
+        under30Canvas.printTextLine(2, 0, "МАШИНЫ, СТОЯВШИЕ МЕНЬШЕ 30 МИНУТ");
+        under30Canvas.drawHistogram(under30Values, "+");
+
+        System.out.println("\n==============================================");
+        System.out.println(occupiedCanvas);
+        System.out.println("\n==============================================");
+        System.out.println(revenueCanvas);
+        System.out.println("\n==============================================");
+        System.out.println(under30Canvas);
+        System.out.println("\n==============================================");
     }
 }
