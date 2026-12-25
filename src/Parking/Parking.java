@@ -4,6 +4,7 @@ import Model.Car;
 import Model.CarState;
 import Model.ParkingVisit;
 import Model.Receipt;
+import bonus.TariffSchedule;
 import journal.EventType;
 import journal.Journal;
 
@@ -16,10 +17,16 @@ public class Parking {
     private ArrayList<ParkingVisit> parkingVisits;
     private ArrayList<Receipt> receipts;
     private Journal journal;
+    private TariffSchedule tariffSchedule;
 
     public Parking(int capacity) {
+        this(capacity, TariffSchedule.createDefault());
+    }
+
+    public Parking(int capacity, TariffSchedule tariffSchedule) {
         this.capacity = capacity;
         this.occupiedPlaces = 0;
+        this.tariffSchedule = tariffSchedule;
         receipts = new ArrayList<>();
         parkingVisits = new ArrayList<>();
         journal = new Journal();
@@ -66,10 +73,10 @@ public class Parking {
     }
 
     public void enter(Car car, LocalDateTime time) {
-        if(occupiedPlaces >= capacity) {
+        if (occupiedPlaces >= capacity) {
             return;
         }
-        if(car.getState() != CarState.DRIVING) {
+        if (car.getState() != CarState.DRIVING) {
             return;
         }
 
@@ -81,19 +88,17 @@ public class Parking {
     }
 
     public void exit(Car car, LocalDateTime time) {
-        if(car.getState() != CarState.PARKED) {
+        if (car.getState() != CarState.PARKED) {
             return;
         }
 
-        for(int i = parkingVisits.size() - 1; i >= 0; i--) {
+        for (int i = parkingVisits.size() - 1; i >= 0; i--) {
             ParkingVisit parkingVisit = parkingVisits.get(i);
-
             if (parkingVisit.getCar() == car && parkingVisit.getExitTime() == null) {
                 parkingVisit.setExitTime(time);
 
-                if(parkingVisit.getDuration() > 30) {
-                    int amount = (int) (parkingVisit.getPaidMinutes() / 5 * 10);
-
+                if (parkingVisit.getDuration() > 30) {
+                    int amount = parkingVisit.getAmount(tariffSchedule);
                     receipts.add(new Receipt(car.getNumber(), amount, time));
                 }
 
@@ -106,17 +111,18 @@ public class Parking {
     }
 
     public void finish(LocalDateTime time) {
-        for(ParkingVisit parkingVisit : parkingVisits) {
+        for (ParkingVisit parkingVisit : parkingVisits) {
             if (parkingVisit.getExitTime() == null) {
                 parkingVisit.setExitTime(time);
-                if(parkingVisit.getDuration() > 30) {
-                    receipts.add(new Receipt(parkingVisit.getCar().getNumber(), parkingVisit.getAmount(), time));
+
+                if (parkingVisit.getDuration() > 30) {
+                    int amount = parkingVisit.getAmount(tariffSchedule);
+                    receipts.add(new Receipt(parkingVisit.getCar().getNumber(), amount, time));
                 }
                 parkingVisit.getCar().setState(CarState.DRIVING);
                 journal.addEntry(parkingVisit.getCar().getNumber(), time, EventType.EXIT);
             }
         }
-
         occupiedPlaces = 0;
     }
 }

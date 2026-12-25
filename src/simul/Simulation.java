@@ -4,6 +4,7 @@ import Model.Car;
 import Model.CarState;
 import Model.ParkingVisit;
 import Parking.Parking;
+import bonus.TariffSchedule;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -20,9 +21,13 @@ public class Simulation {
     private int[] carsUnder30;
 
     public Simulation(int carCount, int capacity, int days, LocalDateTime startTime) {
+        this(carCount, capacity, days, startTime, TariffSchedule.createDefault());
+    }
+
+    public Simulation(int carCount, int capacity, int days, LocalDateTime startTime, TariffSchedule tariffSchedule) {
         this.days = days;
         this.startTime = startTime;
-        parking = new Parking(capacity);
+        parking = new Parking(capacity, tariffSchedule);
         cars = new ArrayList<>();
         rnd = new Random();
         averageOccupied = new double[days];

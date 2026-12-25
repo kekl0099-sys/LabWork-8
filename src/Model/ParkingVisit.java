@@ -1,5 +1,7 @@
 package Model;
 
+import bonus.TariffSchedule;
+
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
@@ -64,7 +66,11 @@ public class ParkingVisit {
         return ChronoUnit.MINUTES.between(entryTime, exitTime);
     }
 
-    public int getAmount() {
-        return (int) (getPaidMinutes() / 5 * 10);
+    public int getAmount(TariffSchedule tariffSchedule) {
+        if (exitTime == null || getDuration() <= 30) {
+            return 0;
+        }
+
+        return tariffSchedule.calculateAmount(entryTime, exitTime);
     }
 }

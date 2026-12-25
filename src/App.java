@@ -1,3 +1,4 @@
+import bonus.TariffSchedule;
 import simul.Simulation;
 import statistics.Statistis;
 import vis.Canvas;
@@ -7,23 +8,50 @@ import java.time.format.DateTimeParseException;
 import java.util.Scanner;
 
 public class App {
-    public void start(){
+    public void start() {
         Scanner sc = new Scanner(System.in);
         int carCount = 200;
         int capacity = 20;
         int days = 30;
 
-        Simulation simulation = new Simulation(carCount, capacity, days, LocalDate.now().atStartOfDay());
-
         System.out.println("================================");
         System.out.println("       СИМУЛЯТОР ПАРКОВКИ");
         System.out.println("================================");
+        System.out.println("\nНастройка тарифов");
+        TariffSchedule tariffSchedule = new TariffSchedule();
 
-        System.out.println("Машин: " + carCount);
+        try {
+            System.out.print("Введите количество тарифных диапазонов: ");
+            int count = Integer.parseInt(sc.nextLine());
+
+            if (count < 1) {
+                System.out.println("Количество диапазонов должно быть больше 0.");
+                return;
+            }
+
+            for (int i = 1; i <= count; i++) {
+                System.out.println("\nТариф №" + i);
+                System.out.print("Время начала (HH:mm): ");
+                String start = sc.nextLine();
+                System.out.print("Время окончания (HH:mm): ");
+                String end = sc.nextLine();
+                System.out.print("Цена за минуту в центах: ");
+                int price = Integer.parseInt(sc.nextLine());
+                tariffSchedule.addPeriod(start, end, price);
+            }
+
+        } catch (IllegalArgumentException e) {
+            System.out.println("Ошибка настройки тарифов: " + e.getMessage());
+            return;
+        }
+
+        Simulation simulation = new Simulation(carCount, capacity, days, LocalDate.now().atStartOfDay(), tariffSchedule);
+
+        System.out.println("\nМашин: " + carCount);
         System.out.println("Парковочных мест: " + capacity);
         System.out.println("Дней: " + days);
 
-        System.out.println("Запуск симуляции...");
+        System.out.println("\nЗапуск симуляции...");
         simulation.run();
         System.out.println("Симуляция завершена!");
 
@@ -46,9 +74,7 @@ public class App {
             System.out.println("11. Журнал за определенный день");
             System.out.println("12. Показать три гистограммы");
             System.out.println("0. Выход");
-
             System.out.print("Выберите действие: ");
-
             try {
                 choice = Integer.parseInt(sc.nextLine());
             } catch (NumberFormatException e) {
@@ -72,6 +98,7 @@ public class App {
                         System.out.print("Номер дня (1-" + days + "): ");
                         statistics.showCarUnder30(Integer.parseInt(sc.nextLine()));
                         break;
+
                     case 5:
                         statistics.showAvgOccupied();
                         break;
@@ -82,16 +109,16 @@ public class App {
                     case 7:
                         System.out.print("Дата (гггг-мм-дд): ");
                         LocalDate date = LocalDate.parse(sc.nextLine());
-                        System.out.print("Час (0-23): ");
 
+                        System.out.print("Час (0-23): ");
                         int hour = Integer.parseInt(sc.nextLine());
+
                         statistics.showCarsByHour(date, hour);
                         break;
                     case 8:
                         System.out.print("Номер машины (например CAR-001): ");
                         statistics.showCarHistory(sc.nextLine());
                         break;
-
                     case 9:
                         statistics.showReceipts();
                         break;
@@ -118,6 +145,7 @@ public class App {
                 System.out.println("Неправильный формат даты! Используй гггг-мм-дд.");
             }
         }
+
         sc.close();
     }
 }
